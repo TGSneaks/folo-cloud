@@ -1,9 +1,9 @@
-# Fetches the feed every 30 minutes and publishes it, encrypted, to GitHub Pages.
+# Fetches the feed every 15 minutes and publishes it, encrypted, to GitHub Pages.
 # The follow list and the key live in repository secrets; logs only show counts.
 name: fetch
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 permissions:
   contents: read

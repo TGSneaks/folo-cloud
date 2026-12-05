@@ -1,4 +1,4 @@
-// One cloud fetch, run by GitHub Actions every 30 minutes (see .github/workflows/fetch.yml). It keeps a small Folo
+// One cloud fetch, run by GitHub Actions every 15 minutes (see .github/workflows/fetch.yml). It keeps a small Folo
 // database between runs, fetches the followed accounts, ranks the feed with the same code as the PC and
 // writes it encrypted to site/feed.enc for the phone to read when the PC is off.
 //
