@@ -10,7 +10,7 @@ const POST_URL = /^https:\/\/(?:x|twitter)\.com\/([A-Za-z0-9_]+)\/status\/(\d+)/
 export const HANDLE = /^[A-Za-z0-9_]{1,15}$/;
 
 async function getJSON(url) {
-  const r = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
+  const r = await (globalThis.__foloFetch || fetch)(url, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
 }
@@ -69,7 +69,7 @@ async function viaTimelineApi(handle, count) {
 
 async function viaRss(host, handle, count) {
   // FxEmbed answers 404 for some requests without with_replies, and fails intermittently per request.
-  const r = await fetch(`https://${host}/${handle}/feed.xml?count=${count}&with_replies=0`, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
+  const r = await (globalThis.__foloFetch || fetch)(`https://${host}/${handle}/feed.xml?count=${count}&with_replies=0`, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const { channel, items } = parseFeed(await r.text());
   const posts = [];

@@ -20,7 +20,8 @@ if (!wanted.length) { say("FOLO_ACCOUNTS is empty"); process.exit(1); }
 const { db } = await import("../server/db.js");
 const { addAccount } = await import("../server/accounts.js");
 const { pollAccount } = await import("../server/ingest.js");
-const { rankFeed, present } = await import("../server/rank.js");
+const { rankFeed } = await import("../server/rank.js");
+const { syncItem } = await import("../server/sync.js");
 
 const BUDGET_MS = Number(process.env.FOLO_BUDGET_MS || 12 * 60_000);
 const IG_PER_RUN = Number(process.env.FOLO_IG_PER_RUN || 8);
@@ -60,7 +61,7 @@ for (const a of igs) {
 }
 
 // ---- rank with the PC's code, keep the top posts, drop anything older than 4 days from storage
-const items = rankFeed().slice(0, 300).map(present);
+const items = rankFeed().slice(0, 300).map(syncItem);
 const unproxy = (u) => (typeof u === "string" && u.startsWith("/m?u=") ? decodeURIComponent(u.slice(5)) : u);
 const fixMedia = (m) => ({ ...m, url: unproxy(m.url), preview: unproxy(m.preview) });
 for (const it of items) {
@@ -72,7 +73,10 @@ for (const it of items) {
 }
 db.prepare("DELETE FROM posts WHERE created_at < ? AND id NOT IN (SELECT post_id FROM bookmarks)").run(Date.now() - 4 * 86400_000);
 
-const payload = Buffer.from(JSON.stringify({ generatedAt: Date.now(), stats, items }));
+// The follow list goes along too, so a phone that has never reached the PC knows which accounts to check.
+const followList = db.prepare("SELECT platform, handle, display_name, avatar_url, followers, priority, muted FROM accounts WHERE is_sample = 0").all()
+  .map((a) => ({ ...a, avatar_url: unproxy(a.avatar_url) }));
+const payload = Buffer.from(JSON.stringify({ generatedAt: Date.now(), stats, items, accounts: followList }));
 const iv = randomBytes(12);
 const c = createCipheriv("aes-256-gcm", key, iv);
 const data = Buffer.concat([c.update(payload), c.final(), c.getAuthTag()]);  // WebCrypto expects the tag appended

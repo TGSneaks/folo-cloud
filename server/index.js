@@ -15,6 +15,7 @@ import { listAccounts, addAccount, updateAccount, removeAccount, cleanHandle, PL
 import { startIngest, pollAccount, SOURCES, instagramStatus } from "./ingest.js";
 import { gamingState } from "./gaming.js";
 import { startCloudSync } from "./cloud.js";
+import { syncPull, syncPush } from "./sync.js";
 import { mediaHandler } from "./media.js";
 import { ollamaHealth } from "./llm.js";
 import { seedSamples, removeSamples } from "./samples.js";
@@ -118,6 +119,12 @@ app.post("/api/events", async (c) => {
   const { events } = await body(c);
   if (!Array.isArray(events)) return c.json({ error: "events must be an array" }, 400);
   return c.json(recordEvents(events, c.get("session").device));
+});
+
+// ------------------------------------------------------------------ iPhone app sync
+app.get("/api/sync/pull", (c) => c.json(syncPull()));
+app.post("/api/sync/posts", async (c) => {
+  try { return c.json(await syncPush((await body(c)).posts)); } catch (e) { return c.json({ error: e.message }, 400); }
 });
 
 // ------------------------------------------------------------------ accounts

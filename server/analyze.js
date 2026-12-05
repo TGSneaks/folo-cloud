@@ -7,9 +7,8 @@ import { extractFeatures, classify } from "./filter.js";
 import { uniqueTokens, entities, jaccard, overlapCoefficient, normalize } from "./text.js";
 import { classifyText, detectWatermark, ollamaHealth } from "./llm.js";
 import { fetchMediaBytes } from "./media.js";
+import { ruleImportance, findCluster } from "./analyze-core.js";
 
-const BREAKING = /\bbreaking\b|🚨|\bjust in\b|\bdeveloping\b|\bconfirmed\b|\bofficial(?:ly)?\b/i;
-const NEWSY = /\bannounc|\breleas|\btrailer\b|\breveal|\bpatch notes?\b|\bout now\b|\blaunch|\bdelay|\bleak|\breport|\bsigns?\b|\btraded?\b|\bacquir|\boutage\b|\bdown\b|\bdead\b|\bdies\b|\bpasses away\b|\bwins?\b|\bsuspend|\bbanned\b|\blawsuit\b|\bavailable now\b|\bnow live\b/gi;
 
 const recentStmt = db.prepare(
   `SELECT id, account_id, tokens, text, cluster_id, image_hash, created_at FROM posts
@@ -36,30 +35,7 @@ export function hamming(a, b) {
 }
 const SAME_IMAGE = 12; // of 256 bits; re-encodes of one picture differ by < 10
 
-function ruleImportance(text, clusterAccounts) {
-  let s = 0;
-  if (BREAKING.test(text)) s += 0.45;
-  s += Math.min(0.45, ((text.match(NEWSY) || []).length) * 0.18);
-  if (clusterAccounts >= 2) s += 0.15 + Math.min(0.3, (clusterAccounts - 2) * 0.1);
-  return Math.min(1, s);
-}
 
-/** Finds an existing story cluster this post belongs to (same news covered by others). */
-function findCluster(post, toks, ents, recent) {
-  if (toks.length < 5) return null;
-  const textKey = normalize(post.text).replace(/\W+/g, " ").trim();
-  for (const r of recent) {
-    const rt = json(r.tokens, []);
-    if (rt.length < 5) continue;
-    if (textKey.length > 30 && normalize(r.text).replace(/\W+/g, " ").trim() === textKey) return r.cluster_id || r.id;
-    const j = jaccard(toks, rt);
-    const re = entities(r.text);
-    const shared = ents.filter((e) => re.includes(e)).length;
-    const eo = overlapCoefficient(ents, re);
-    if (j >= 0.38 || (shared >= 3 && eo >= 0.6) || (j >= 0.22 && shared >= 2 && eo >= 0.5)) return r.cluster_id || r.id;
-  }
-  return null;
-}
 
 /** Synchronous-ish analysis run on ingest. Image hashing happens when bytes are available. */
 export async function analyzePost(postId) {

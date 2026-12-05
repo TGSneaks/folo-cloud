@@ -46,7 +46,9 @@ export function startSession(c, device) {
 }
 
 export function sessionOf(c) {
-  const token = getCookie(c, COOKIE);
+  // The Folo iPhone app signs in with a device token (Authorization: Bearer) instead of a cookie.
+  const bearer = /^Bearer\s+(\S+)$/i.exec(c.req.header("authorization") || "")?.[1];
+  const token = bearer || getCookie(c, COOKIE);
   if (!token) return null;
   const row = db.prepare("SELECT * FROM sessions WHERE token_hash = ?").get(sha(token));
   if (!row) return null;
