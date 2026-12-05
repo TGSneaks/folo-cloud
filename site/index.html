@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Folo</title>
+<style>
+:root { color-scheme: light dark; --bg:#fff; --fg:#0a0a0a; --muted:#737373; --line:#ececec; --soft:#f4f4f5; --accent:#0095f6; --red:#ed4956; }
+@media (prefers-color-scheme: dark) { :root { --bg:#000; --fg:#f5f5f5; --muted:#a3a3a3; --line:#262626; --soft:#161616; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+a { color: inherit; }
+header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; display: flex; align-items: center; gap: 12px; }
+.logo { font-size: 24px; font-weight: 700; letter-spacing: -.5px; }
+.status { flex: 1; color: var(--muted); font-size: 12px; line-height: 1.3; }
+.btn { border: 0; background: var(--soft); color: var(--fg); font: 600 13px system-ui; padding: 8px 12px; border-radius: 8px; text-decoration: none; white-space: nowrap; }
+.btn.primary { background: var(--accent); color: #fff; }
+main { max-width: 470px; margin: 0 auto; padding-bottom: calc(env(safe-area-inset-bottom) + 40px); }
+article { border-bottom: 1px solid var(--line); padding: 12px 0 14px; }
+.head { display: flex; align-items: center; gap: 10px; padding: 0 14px 10px; }
+.av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: var(--soft); flex: none; }
+.who { flex: 1; min-width: 0; }
+.name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta { color: var(--muted); font-size: 12px; }
+.badge { font: 700 10px system-ui; letter-spacing: .4px; color: #fff; background: var(--red); padding: 2px 6px; border-radius: 4px; margin-left: 6px; vertical-align: 2px; }
+.media { position: relative; background: var(--soft); }
+.track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.track::-webkit-scrollbar { display: none; }
+.slide { flex: 0 0 100%; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; max-height: 585px; overflow: hidden; }
+.slide img, .slide video { width: 100%; max-height: 585px; object-fit: cover; display: block; }
+.dots { position: absolute; bottom: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 4px; pointer-events: none; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: .45; }
+.dots i.on { opacity: 1; }
+.text { padding: 10px 14px 0; white-space: pre-wrap; word-wrap: break-word; }
+.text a { color: var(--accent); text-decoration: none; }
+.counts { padding: 8px 14px 0; color: var(--muted); font-size: 13px; }
+.quote { margin: 10px 14px 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.quote .qn { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.quote img { width: 100%; border-radius: 8px; margin-top: 8px; display: block; }
+.also { padding: 8px 14px 0; color: var(--muted); font-size: 12px; }
+.empty { text-align: center; padding: 80px 32px; color: var(--muted); }
+.empty h2 { color: var(--fg); font-size: 20px; margin: 0 0 8px; }
+.more { display: block; margin: 20px auto; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Folo</div>
+  <div class="status" id="status">Loading…</div>
+  <a class="btn primary" id="pc" href="folo://home">Try PC</a>
+</header>
+<main id="feed"></main>
+<script>
+"use strict";
+// Folo cloud copy: reads feed.enc (written by GitHub Actions every 30 minutes) and decrypts it in the
+// browser with the key from the link's #k= fragment. The fragment never leaves the device.
+const $ = (s) => document.querySelector(s);
+const inApp = !/Safari\//.test(navigator.userAgent);            // the Folo iPhone app's web view has no Safari token
+if (!inApp) $("#pc").hidden = true;                             // folo:// only works inside the app
+
+const m = location.hash.match(/k=([A-Za-z0-9_\-+/=%]+)/);
+if (m) { localStorage.setItem("folo.key", decodeURIComponent(m[1])); history.replaceState(null, "", location.pathname); }
+const keyText = localStorage.getItem("folo.key");
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const ago = (t) => { const s = (Date.now() - t) / 1000;
+  return s < 60 ? "now" : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`; };
+const num = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : String(n);
+const linkify = (t) => esc(t)
+  .replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40)}${u.length > 48 ? "…" : ""}</a>`)
+  .replace(/(^|\s)#(\w+)/g, "$1<a>#$2</a>");
+
+function mediaHtml(media) {
+  if (!media?.length) return "";
+  const slides = media.slice(0, 10).map((x) => {
+    const isVideo = x.type === "video" || x.type === "gif";
+    if (isVideo && x.url && !/\.m3u8/.test(x.url))
+      return `<div class="slide"><video src="${esc(x.url)}" poster="${esc(x.preview || "")}" controls playsinline preload="none" ${x.type === "gif" ? "loop muted autoplay" : ""}></video></div>`;
+    return `<div class="slide"><img src="${esc(x.preview || x.url)}" loading="lazy" decoding="async" alt=""></div>`;
+  });
+  const dots = slides.length > 1 ? `<div class="dots">${slides.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : "";
+  return `<div class="media"><div class="track">${slides.join("")}</div>${dots}</div>`;
+}
+
+function card(p) {
+  const counts = [p.likes != null && `${num(p.likes)} likes`, p.views && `${num(p.views)} views`].filter(Boolean).join(" · ");
+  const q = p.quote ? `<div class="quote"><div class="qn">${esc(p.quote.name || p.quote.handle || "")}</div>${linkify(p.quote.text || "")}${p.quote.media?.[0] ? `<img src="${esc(p.quote.media[0].preview || p.quote.media[0].url)}" loading="lazy" alt="">` : ""}</div>` : "";
+  const also = p.alsoBy?.length ? `<div class="also">Also reported by ${p.alsoBy.slice(0, 3).map((a) => esc(a.name || a.handle)).join(", ")}${p.alsoBy.length > 3 ? ` and ${p.alsoBy.length - 3} more` : ""}</div>` : "";
+  return `<article>
+    <div class="head"><img class="av" src="${esc(p.account.avatar || "")}" loading="lazy" alt="">
+      <div class="who"><div class="name">${esc(p.account.name)}${p.breaking ? '<span class="badge">BREAKING</span>' : ""}</div>
+      <div class="meta">@${esc(p.account.handle)} · ${p.platform === "instagram" ? "Instagram" : "X"} · <a href="${esc(p.url || "#")}">${ago(p.createdAt)}</a></div></div></div>
+    ${mediaHtml(p.media)}
+    ${p.text ? `<div class="text">${linkify(p.text)}</div>` : ""}${q}
+    ${counts ? `<div class="counts">${counts}</div>` : ""}${also}
+  </article>`;
+}
+
+let items = [], shown = 0, generatedAt = 0;
+function render(reset) {
+  const feed = $("#feed");
+  if (reset) { feed.innerHTML = ""; shown = 0; }
+  const next = items.slice(shown, shown + 20);
+  feed.querySelector(".more")?.remove();
+  feed.insertAdjacentHTML("beforeend", next.map(card).join(""));
+  shown += next.length;
+  if (shown < items.length) {
+    feed.insertAdjacentHTML("beforeend", '<button class="btn more">Show more</button>');
+    feed.querySelector(".more").onclick = () => render(false);
+  }
+  feed.querySelectorAll(".media:not([data-w])").forEach((el) => {
+    el.dataset.w = 1;
+    const track = el.querySelector(".track"), dots = el.querySelectorAll(".dots i");
+    if (dots.length) track.addEventListener("scroll", () => {
+      const i = Math.round(track.scrollLeft / track.clientWidth); dots.forEach((d, j) => d.classList.toggle("on", i === j));
+    }, { passive: true });
+  });
+}
+
+function showStatus() {
+  $("#status").textContent = generatedAt ? `Cloud copy · updated ${ago(generatedAt) === "now" ? "just now" : ago(generatedAt) + " ago"}` : "";
+}
+
+function empty(title, body) {
+  $("#feed").innerHTML = `<div class="empty"><h2>${title}</h2><p>${body}</p></div>`;
+  $("#status").textContent = "";
+}
+
+async function load() {
+  if (!keyText) return empty("Open Folo from your app", "This page needs the key that the Folo app or your PC gives it.");
+  try {
+    const res = await fetch(`feed.enc?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) throw new Error("fetch");
+    const box = await res.json();
+    const key = await crypto.subtle.importKey("raw", b64(keyText), "AES-GCM", false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(box.iv) }, key, b64(box.data));
+    const data = JSON.parse(new TextDecoder().decode(plain));
+    if (data.generatedAt === generatedAt) return showStatus();
+    ({ items, generatedAt } = data);
+    render(true);
+    showStatus();
+  } catch (e) {
+    if (items.length) return showStatus();
+    empty("Can’t load the cloud copy", e.name === "OperationError" ? "The key doesn’t match. Open Folo from the app again." : "Check your internet connection and try again.");
+  }
+}
+
+load();
+setInterval(showStatus, 60_000);
+setInterval(load, 5 * 60_000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "name": "folo-personal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private, self-hosted unified Instagram + X feed. Independent of Folo's hosted backend.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "dev:web": "node node_modules/vite/bin/vite.js --config web/vite.config.ts",
+    "build": "node scripts/make-icons.mjs && node node_modules/vite/bin/vite.js build --config web/vite.config.ts",
+    "start": "node --no-warnings=ExperimentalWarning server/index.js",
+    "seed": "node --no-warnings=ExperimentalWarning scripts/seed-sample.mjs",
+    "import:monitor": "node --no-warnings=ExperimentalWarning scripts/import-monitor.mjs",
+    "test": "node --no-warnings=ExperimentalWarning --test \"server/test/*.test.js\"",
+    "test:brave": "node scripts/brave-test.mjs",
+    "typecheck": "node node_modules/typescript/bin/tsc -p web/tsconfig.json"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright-core": "^1.65.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}
